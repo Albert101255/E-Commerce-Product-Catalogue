@@ -29,7 +29,7 @@ services:
           name: apex-commerce-db
           property: database
       - key: BACKEND_CORS_ORIGINS
-        value: '["https://albert101255.github.io","http://localhost:8000"]'
+        value: '["http://localhost:8000"]'
 
 databases:
   - name: apex-commerce-db
