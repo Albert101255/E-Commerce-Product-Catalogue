@@ -99,6 +99,10 @@ if STATIC_DIR.exists():
     async def serve_orders_page() -> FileResponse:
         return FileResponse(str(STATIC_DIR / "orders.html"))
 
+    @app.get("/checkout", include_in_schema=False)
+    async def serve_checkout_page() -> FileResponse:
+        return FileResponse(str(STATIC_DIR / "checkout.html"))
+
     @app.get("/tracking", include_in_schema=False)
     async def serve_tracking_page() -> FileResponse:
         return FileResponse(str(STATIC_DIR / "tracking.html"))
