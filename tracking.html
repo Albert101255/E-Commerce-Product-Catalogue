@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Tracking — Apex Commerce</title>
+  <script>
+    (function(){
+      var t = localStorage.getItem('apex_theme');
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="navbar" id="shared-nav"></header>
+
+  <main>
+    <div class="container" style="padding-bottom:72px;">
+      <div class="page-header">
+        <span class="eyebrow">Logistics</span>
+        <h1>Order Tracking</h1>
+        <p>Enter your order number to follow real-time fulfillment progress and carrier scans.</p>
+      </div>
+
+      <!-- Lookup Form -->
+      <div class="track-lookup-card">
+        <form class="track-form" onsubmit="event.preventDefault(); lookupOrder(document.getElementById('track-input').value);">
+          <label for="track-input" class="sr-only">Order number</label>
+          <input id="track-input" type="text" placeholder="Enter order number (e.g. APX-2026-4819)" required>
+          <button type="submit" class="btn btn-primary" style="height:42px;padding:0 22px;">Track Package</button>
+        </form>
+        <div class="sample-codes">
+          <span>Try sample orders:</span>
+          <button type="button" class="sample-code-btn" onclick="lookupOrder('APX-2026-4819')">APX-2026-4819 (In Transit)</button>
+          <button type="button" class="sample-code-btn" onclick="lookupOrder('APX-2026-4702')">APX-2026-4702 (Delivered)</button>
+          <button type="button" class="sample-code-btn" onclick="lookupOrder('APX-2026-4590')">APX-2026-4590 (Processing)</button>
+        </div>
+      </div>
+
+      <div id="track-result"></div>
+    </div>
+  </main>
+
+  <div id="shared-footer"></div>
+  <div id="shared-modals"></div>
+
+  <script src="./catalog-data.js"></script>
+  <script src="./shared.js"></script>
+  <script>
+    const STEPS = [
+      { key: 'ordered', label: 'Ordered', desc: 'Payment verified' },
+      { key: 'processing', label: 'Packed', desc: 'Preparing dispatch' },
+      { key: 'shipped', label: 'In Transit', desc: 'With carrier' },
+      { key: 'delivered', label: 'Delivered', desc: 'Arrived safely' },
+    ];
+
+    function stepIndexForStatus(status) {
+      const s = (status || '').toLowerCase();
+      if (s === 'delivered') return 3;
+      if (s === 'shipped') return 2;
+      if (s === 'processing') return 1;
+      return 0;
+    }
+
+    function statusBadge(status) {
+      const s = (status || 'pending').toLowerCase();
+      let cls = 'badge';
+      if (s === 'delivered' || s === 'confirmed') cls += ' badge-success';
+      else if (s === 'shipped' || s === 'processing') cls += ' badge-info';
+      else if (s === 'cancelled' || s === 'refunded') cls += ' badge-danger';
+      else cls += ' badge-warning';
+      return `<span class="${cls}"><span class="badge-dot"></span>${esc(s)}</span>`;
+    }
+
+    function copyTracking(text) {
+      navigator.clipboard?.writeText(text).then(() => showToast('Tracking number copied'));
+    }
+
+    function renderTracking(order) {
+      const el = document.getElementById('track-result');
+      const activeIdx = stepIndexForStatus(order.status);
+
+      const progressHTML = STEPS.map((step, idx) => {
+        const cls = idx < activeIdx ? 'done' : idx === activeIdx ? 'active' : '';
+        return `
+          <div class="progress-step ${cls}">
+            <div class="progress-dot"></div>
+            <strong>${step.label}</strong>
+            <span>${step.desc}</span>
+          </div>`;
+      }).join('');
+
+      const eventsHTML = (order.events || []).map((ev, idx) => `
+        <div class="timeline-event ${idx === 0 ? 'current' : ''}">
+          <h4>${esc(ev.title)}</h4>
+          <p>${esc(ev.desc)}</p>
+          <div class="timeline-meta">${esc(ev.location)} · ${esc(ev.time)}</div>
+        </div>
+      `).join('');
+
+      const itemsHTML = (order.items || []).map(i => `
+        <div class="order-item-row" style="padding:10px 0;border-bottom:1px solid var(--border);">
+          <div class="thumb-sm">${getProductArt({ name: i.name, art: i.art })}</div>
+          <div style="flex:1;">
+            <div style="font-weight:500;font-size:13.5px;">${esc(i.name)}</div>
+            <div style="font-size:12px;color:var(--text-muted);">${esc(i.variant || '')} · Qty ${i.quantity || 1}</div>
+          </div>
+          <strong class="tabular" style="font-size:13.5px;">${money((i.price || 0) * (i.quantity || 1))}</strong>
+        </div>
+      `).join('');
+
+      el.innerHTML = `
+        <!-- Summary Cards -->
+        <div class="track-summary-grid">
+          <div class="track-stat">
+            <span>Order Number</span>
+            <strong class="mono">${esc(order.order_number)}</strong>
+          </div>
+          <div class="track-stat">
+            <span>Estimated Delivery</span>
+            <strong>${esc(order.estimated_delivery || 'Pending dispatch')}</strong>
+          </div>
+          <div class="track-stat">
+            <span>Carrier &amp; Tracking</span>
+            <strong style="font-size:14px;">${esc(order.carrier || 'Apex Courier')}</strong>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+              <span class="mono">${esc(order.tracking_number || 'Assigning...')}</span>
+              ${order.tracking_number ? `<button type="button" class="copy-inline" onclick="copyTracking('${esc(order.tracking_number)}')">Copy</button>` : ''}
+            </div>
+          </div>
+          <div class="track-stat">
+            <span>Current Status</span>
+            <div style="margin-top:2px;">${statusBadge(order.status)}</div>
+          </div>
+        </div>
+
+        <!-- Macro Progress Card -->
+        <div class="card" style="margin-bottom:24px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;">
+            <h2 class="card-title" style="margin:0;">Shipment Progress</h2>
+            <span style="font-size:13px;color:var(--text-muted);">Destination: <strong style="color:var(--text-primary);">${esc(order.destination || '—')}</strong></span>
+          </div>
+          <div class="progress-track">${progressHTML}</div>
+        </div>
+
+        <!-- Timeline & Contents -->
+        <div class="track-detail-grid">
+          <div class="card">
+            <h2 class="card-title">Activity History</h2>
+            <div class="timeline">${eventsHTML || '<p style="color:var(--text-muted);font-size:14px;">No carrier scans recorded yet.</p>'}</div>
+          </div>
+
+          <div class="card">
+            <h2 class="card-title">Package Contents</h2>
+            <div>${itemsHTML}</div>
+            <div style="display:flex;justify-content:space-between;padding-top:14px;font-weight:600;font-size:15px;">
+              <span>Order Total</span>
+              <span class="tabular">${money(order.total)}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function lookupOrder(rawQuery) {
+      const q = (rawQuery || '').trim();
+      const input = document.getElementById('track-input');
+      if (input) input.value = q;
+      const el = document.getElementById('track-result');
+      if (!q) return;
+
+      const upper = q.toUpperCase();
+
+      // 1. Check local orders (guest / recently placed orders)
+      const localMatch = getLocalOrders().find(o => o.order_number.toUpperCase() === upper);
+      if (localMatch) {
+        renderTracking(localMatch);
+        return;
+      }
+
+      // 2. Check sample tracking data
+      if (typeof SAMPLE_TRACKING !== 'undefined' && SAMPLE_TRACKING[upper]) {
+        renderTracking(SAMPLE_TRACKING[upper]);
+        return;
+      }
+
+      // 3. Try live API if user entered numeric order ID and is signed in
+      if (isLoggedIn() && /^\d+$/.test(q)) {
+        const res = await api('GET', `/orders/${q}`);
+        if (!res._err && res.order_number) {
+          const fulfillment = (res.fulfillments || [])[0];
+          renderTracking({
+            order_number: res.order_number,
+            status: res.status,
+            carrier: fulfillment?.carrier || 'Apex Fulfillment',
+            tracking_number: fulfillment?.tracking_number || 'Pending label',
+            estimated_delivery: res.delivered_at ? `Delivered ${new Date(res.delivered_at).toLocaleDateString()}` : 'Calculating...',
+            destination: `${res.shipping_address?.city || ''}, ${res.shipping_address?.state || ''}`,
+            total: res.total,
+            items: (res.items || []).map(i => ({
+              name: i.variant?.name || 'Product',
+              variant: i.variant?.sku || '',
+              quantity: i.quantity,
+              price: i.unit_price,
+            })),
+            events: [
+              { title: `Status: ${res.status}`, desc: 'Latest status reported by order service.', location: 'Online Store', time: new Date(res.created_at).toLocaleString(), current: true },
+            ],
+          });
+          return;
+        }
+      }
+
+      el.innerHTML = `
+        <div class="empty-state">
+          <h3>Order not found</h3>
+          <p>We couldn't locate <span class="mono">${esc(q)}</span>. Double-check the order number or try one of the sample codes above.</p>
+        </div>`;
+    }
+
+    (function init() {
+      injectSharedUI('tracking');
+      const params = new URLSearchParams(window.location.search);
+      const order = params.get('order');
+      if (order) {
+        lookupOrder(order);
+      } else {
+        lookupOrder('APX-2026-4819');
+      }
+    })();
+  </script>
+</body>
+</html>

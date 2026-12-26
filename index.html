@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Apex Commerce — Refined Everyday Essentials</title>
+  <script>
+    (function(){
+      var t = localStorage.getItem('apex_theme');
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="announcement-bar">
+    <span>Complimentary standard shipping on orders over $100 · 30-day returns</span>
+    <a href="./tracking.html">Track an order</a>
+  </div>
+
+  <header class="navbar" id="shared-nav"></header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div>
+            <span class="eyebrow">Autumn / Winter 2026 Collection</span>
+            <h1>Thoughtfully built objects for work, sound, and travel.</h1>
+            <p>
+              A curated catalog of minimalist audio hardware, workspace tools, leather carry goods, and home essentials—engineered without clutter or compromise.
+            </p>
+            <div class="hero-actions">
+              <a href="./products.html" class="btn btn-primary btn-lg">Explore Collection</a>
+              <a href="./tracking.html" class="btn btn-secondary btn-lg">Track Shipment</a>
+            </div>
+            <div class="hero-meta">
+              <div class="hero-meta-item">
+                <strong>16</strong>
+                <span>Curated essentials</span>
+              </div>
+              <div class="hero-meta-item">
+                <strong>6</strong>
+                <span>Independent brands</span>
+              </div>
+              <div class="hero-meta-item">
+                <strong>24h</strong>
+                <span>Average dispatch</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-showcase" id="hero-showcase"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Featured Products -->
+    <section class="section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Featured Releases</h2>
+            <p>Core pieces selected for material quality and daily utility.</p>
+          </div>
+          <div class="filter-pills" id="home-cats">
+            <button type="button" class="pill active" onclick="filterHome('all', this)">All</button>
+            <button type="button" class="pill" onclick="filterHome('audio', this)">Audio</button>
+            <button type="button" class="pill" onclick="filterHome('workspace', this)">Workspace</button>
+            <button type="button" class="pill" onclick="filterHome('carry', this)">Carry</button>
+            <button type="button" class="pill" onclick="filterHome('home', this)">Home</button>
+            <button type="button" class="pill" onclick="filterHome('wearables', this)">Wearables</button>
+          </div>
+        </div>
+
+        <div class="product-grid" id="featured-grid"></div>
+
+        <div style="text-align:center;margin-top:36px;">
+          <a href="./products.html" class="btn btn-secondary btn-lg">View All 16 Products</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Brand Promise Pillars -->
+    <section class="section section-bordered">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <h2>Built around reliability</h2>
+            <p>Every order is backed by transparent fulfillment and straightforward service.</p>
+          </div>
+        </div>
+        <div class="pillars-grid">
+          <div class="pillar-card">
+            <div class="pillar-num">01 / MATERIALS</div>
+            <h3>Enduring Craft</h3>
+            <p>Anodized aluminum, full-grain vegetable-tanned leather, merino wool felt, and sapphire glass chosen to age cleanly over years of use.</p>
+          </div>
+          <div class="pillar-card">
+            <div class="pillar-num">02 / CHECKOUT</div>
+            <h3>Transparent Pricing</h3>
+            <p>Clear delivery dates, itemized taxes, and free standard shipping over $100 with zero surprise fees at the final step.</p>
+          </div>
+          <div class="pillar-card">
+            <div class="pillar-num">03 / LOGISTICS</div>
+            <h3>Live Order Tracking</h3>
+            <p>Follow every shipment from warehouse packing to doorstep hand-off with timestamped carrier scan updates and easy returns.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Newsletter -->
+    <section class="section section-bordered">
+      <div class="container">
+        <div class="newsletter-box">
+          <div>
+            <h3>Quiet updates, no spam.</h3>
+            <p>Get notified when new seasonal releases and restocks arrive.</p>
+          </div>
+          <form class="newsletter-form" onsubmit="event.preventDefault(); showToast('Subscribed to Apex Commerce updates'); this.reset();">
+            <label for="nl-email" class="sr-only">Email address</label>
+            <input id="nl-email" type="email" placeholder="you@example.com" required>
+            <button type="submit" class="btn btn-primary">Subscribe</button>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="shared-footer"></div>
+  <div id="shared-modals"></div>
+
+  <script src="./catalog-data.js"></script>
+  <script src="./shared.js"></script>
+  <script>
+    let _allProducts = [];
+    let _source = 'catalog';
+
+    function renderHeroShowcase(products) {
+      const el = document.getElementById('hero-showcase');
+      if (!el) return;
+      const picks = [products[0], products[2], products[5]].filter(Boolean);
+      el.innerHTML = picks.map((p, i) => `
+        <a href="javascript:void(0)" class="hero-tile ${i === 0 ? 'tall' : ''}" onclick="openById(${p.id})">
+          <div class="hero-tile-art">${getProductArt(p)}</div>
+          <div class="hero-tile-meta">
+            <span class="hero-tile-title">${esc(p.name)}</span>
+            <span class="hero-tile-price">${money(p.price)}</span>
+          </div>
+        </a>
+      `).join('');
+    }
+
+    function renderFeatured(list) {
+      const grid = document.getElementById('featured-grid');
+      if (!grid) return;
+      const items = list.slice(0, 8);
+      if (!items.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><h3>No products in this category</h3><p>Try selecting another filter.</p></div>`;
+        return;
+      }
+      grid.innerHTML = items.map(p => `
+        <article class="product-card">
+          <div class="product-media" onclick="openById(${p.id})">
+            ${p.tag ? `<span class="product-tag">${esc(p.tag)}</span>` : ''}
+            ${getProductArt(p)}
+          </div>
+          <div class="product-body">
+            <div class="product-brand">${esc(p.brand?.name || 'Apex')}</div>
+            <h3 class="product-title" onclick="openById(${p.id})">${esc(p.name)}</h3>
+            <div class="product-rating">
+              <strong>${Number(p.rating || 4.8).toFixed(1)}</strong>
+              <span>(${p.review_count || 42} reviews)</span>
+            </div>
+            <div class="product-footer">
+              <div>
+                <span class="product-price">${money(p.price)}</span>
+                <span class="product-variants-note">${(p.variants || []).length || 1} options</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="quickAdd(${p.id})">Add</button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function filterHome(cat, btn) {
+      document.querySelectorAll('#home-cats .pill').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      if (cat === 'all') {
+        renderFeatured(_allProducts.filter(p => p.is_featured).length >= 4 ? _allProducts.filter(p => p.is_featured) : _allProducts);
+      } else {
+        renderFeatured(_allProducts.filter(p => (p.category?.slug || p.category?.name || '').toLowerCase() === cat));
+      }
+    }
+
+    function openById(id) {
+      const p = _allProducts.find(x => x.id === id);
+      if (p) openProductModal({ ...p, source: _source });
+    }
+
+    function quickAdd(id) {
+      const p = _allProducts.find(x => x.id === id);
+      if (p) addToCart({ ...p, source: _source }, (p.variants || [])[0], 1);
+    }
+
+    (async function init() {
+      injectSharedUI('home');
+      const { products, source } = await loadCatalogProducts({ limit: 50 });
+      _allProducts = products;
+      _source = source;
+      renderHeroShowcase(_allProducts);
+      const featured = _allProducts.filter(p => p.is_featured);
+      renderFeatured(featured.length >= 4 ? featured : _allProducts);
+    })();
+  </script>
+</body>
+</html>

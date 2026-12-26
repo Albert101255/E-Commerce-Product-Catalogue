@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Checkout — Apex Commerce</title>
+  <script>
+    (function(){
+      var t = localStorage.getItem('apex_theme');
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="navbar" id="shared-nav"></header>
+
+  <main>
+    <div class="container">
+      <div class="page-header">
+        <span class="eyebrow">Secure Checkout</span>
+        <h1>Complete your order</h1>
+        <p>Review your bag, confirm delivery details, and choose a shipping speed.</p>
+      </div>
+
+      <!-- Empty Cart View -->
+      <div id="checkout-empty" class="empty-state hidden" style="margin-bottom:64px;">
+        <h3>Your shopping bag is empty</h3>
+        <p>Add products to your bag before proceeding to checkout.</p>
+        <a href="./products.html" class="btn btn-primary">Browse Products</a>
+      </div>
+
+      <!-- Confirmation View -->
+      <div id="checkout-success" class="confirmation-card hidden">
+        <div class="confirm-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="20 6 9 17 4 12"/>
+          </svg>
+        </div>
+        <h2>Order confirmed</h2>
+        <p id="confirm-desc">Thank you for your purchase. Your shipment is now being prepared for dispatch.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left;background:var(--bg-subtle);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px 20px;margin-bottom:24px;">
+          <div>
+            <span class="order-meta-label">Order Number</span>
+            <strong id="confirm-order-num" class="mono" style="font-size:15px;">—</strong>
+          </div>
+          <div>
+            <span class="order-meta-label">Estimated Delivery</span>
+            <strong id="confirm-edd" style="font-size:14.5px;">—</strong>
+          </div>
+          <div>
+            <span class="order-meta-label">Total Charged</span>
+            <strong id="confirm-total" class="tabular" style="font-size:14.5px;">—</strong>
+          </div>
+          <div>
+            <span class="order-meta-label">Status</span>
+            <span class="badge badge-info"><span class="badge-dot"></span>Confirmed</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+          <a id="confirm-track-link" href="./tracking.html" class="btn btn-primary btn-lg">Track Shipment</a>
+          <a href="./orders.html" class="btn btn-secondary btn-lg">View Orders</a>
+        </div>
+      </div>
+
+      <!-- Checkout Form Grid -->
+      <form id="checkout-form" class="checkout-grid" onsubmit="placeOrder(event)" novalidate>
+        <div>
+          <div class="demo-banner">
+            Demo-ready checkout: Use promo code <strong>APEX10</strong> for 10% off. No real payment card is charged.
+          </div>
+
+          <!-- Step 1: Contact -->
+          <div class="card">
+            <h2 class="card-title"><span class="step-num">1</span> Contact Information</h2>
+            <div class="form-row">
+              <div class="field">
+                <label for="co-email">Email address</label>
+                <input id="co-email" type="email" placeholder="you@example.com" required autocomplete="email">
+              </div>
+              <div class="field">
+                <label for="co-phone">Phone (optional, for delivery updates)</label>
+                <input id="co-phone" type="tel" placeholder="+1 (555) 012-3456" autocomplete="tel">
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 2: Shipping Address -->
+          <div class="card">
+            <h2 class="card-title"><span class="step-num">2</span> Shipping Address</h2>
+            <div class="form-row">
+              <div class="field">
+                <label for="co-fname">First name</label>
+                <input id="co-fname" type="text" placeholder="Jordan" required autocomplete="given-name">
+              </div>
+              <div class="field">
+                <label for="co-lname">Last name</label>
+                <input id="co-lname" type="text" placeholder="Lee" required autocomplete="family-name">
+              </div>
+            </div>
+            <div class="field">
+              <label for="co-street">Street address</label>
+              <input id="co-street" type="text" placeholder="742 Market Street, Apt 4B" required autocomplete="street-address">
+            </div>
+            <div class="form-row-3">
+              <div class="field">
+                <label for="co-city">City</label>
+                <input id="co-city" type="text" placeholder="San Francisco" required autocomplete="address-level2">
+              </div>
+              <div class="field">
+                <label for="co-state">State / Region</label>
+                <input id="co-state" type="text" placeholder="CA" required autocomplete="address-level1">
+              </div>
+              <div class="field">
+                <label for="co-zip">Postal code</label>
+                <input id="co-zip" type="text" placeholder="94103" required autocomplete="postal-code">
+              </div>
+            </div>
+            <label class="checkbox-row" style="margin-bottom:0;">
+              <input type="checkbox" id="co-same-billing" checked onchange="toggleBilling()">
+              <span>Billing address is the same as shipping address</span>
+            </label>
+            <div id="billing-fields" class="hidden" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
+              <div class="field">
+                <label for="co-b-street">Billing street address</label>
+                <input id="co-b-street" type="text" placeholder="Street address">
+              </div>
+              <div class="form-row-3">
+                <div class="field">
+                  <label for="co-b-city">City</label>
+                  <input id="co-b-city" type="text" placeholder="City">
+                </div>
+                <div class="field">
+                  <label for="co-b-state">State</label>
+                  <input id="co-b-state" type="text" placeholder="State">
+                </div>
+                <div class="field">
+                  <label for="co-b-zip">Postal code</label>
+                  <input id="co-b-zip" type="text" placeholder="Postal code">
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 3: Delivery Method -->
+          <div class="card">
+            <h2 class="card-title"><span class="step-num">3</span> Delivery Method</h2>
+            <div class="shipping-options">
+              <label class="shipping-option selected" data-ship="standard" onclick="selectShipping('standard', this)">
+                <div class="shipping-option-left">
+                  <input type="radio" name="shipping" value="standard" checked>
+                  <div>
+                    <strong>Standard Delivery</strong>
+                    <span id="edd-standard">Estimated 3–5 business days</span>
+                  </div>
+                </div>
+                <strong id="cost-standard" class="tabular">$5.00</strong>
+              </label>
+
+              <label class="shipping-option" data-ship="express" onclick="selectShipping('express', this)">
+                <div class="shipping-option-left">
+                  <input type="radio" name="shipping" value="express">
+                  <div>
+                    <strong>Express Air</strong>
+                    <span id="edd-express">Estimated 2 business days</span>
+                  </div>
+                </div>
+                <strong class="tabular">$14.00</strong>
+              </label>
+
+              <label class="shipping-option" data-ship="nextday" onclick="selectShipping('nextday', this)">
+                <div class="shipping-option-left">
+                  <input type="radio" name="shipping" value="nextday">
+                  <div>
+                    <strong>Next-Day Priority</strong>
+                    <span id="edd-nextday">Next business day by 6:00 PM</span>
+                  </div>
+                </div>
+                <strong class="tabular">$24.00</strong>
+              </label>
+            </div>
+          </div>
+
+          <!-- Step 4: Payment -->
+          <div class="card">
+            <h2 class="card-title"><span class="step-num">4</span> Payment Details</h2>
+            <div class="field">
+              <label for="co-card-name">Name on card</label>
+              <input id="co-card-name" type="text" placeholder="Jordan Lee" required>
+            </div>
+            <div class="field">
+              <label for="co-card-num">Card number</label>
+              <input id="co-card-num" type="text" inputmode="numeric" maxlength="19" placeholder="4242 4242 4242 4242" value="4242 4242 4242 4242" required oninput="formatCard(this)">
+            </div>
+            <div class="form-row">
+              <div class="field">
+                <label for="co-card-exp">Expiry (MM/YY)</label>
+                <input id="co-card-exp" type="text" inputmode="numeric" maxlength="5" placeholder="12/28" value="12/28" required>
+              </div>
+              <div class="field">
+                <label for="co-card-cvv">Security code (CVC)</label>
+                <input id="co-card-cvv" type="text" inputmode="numeric" maxlength="4" placeholder="424" value="424" required>
+              </div>
+            </div>
+            <div id="co-error" class="form-error hidden"></div>
+          </div>
+        </div>
+
+        <!-- Right Column: Sticky Order Summary -->
+        <aside class="summary-sticky">
+          <div class="card">
+            <h2 class="card-title" style="margin-bottom:14px;">Order Summary</h2>
+            <div id="summary-items"></div>
+
+            <div class="promo-row">
+              <input id="promo-input" type="text" placeholder="Promo code (APEX10)" aria-label="Promo code">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="applyPromo()">Apply</button>
+            </div>
+            <div id="promo-msg" style="font-size:12px;margin-top:6px;color:var(--success);" class="hidden"></div>
+
+            <div class="summary-lines">
+              <div class="summary-line"><span>Subtotal</span><span id="sum-subtotal">$0.00</span></div>
+              <div class="summary-line hidden" id="sum-discount-row"><span>Discount (10%)</span><span id="sum-discount" style="color:var(--success);">-$0.00</span></div>
+              <div class="summary-line"><span>Shipping</span><span id="sum-shipping">$0.00</span></div>
+              <div class="summary-line"><span>Estimated tax (8%)</span><span id="sum-tax">$0.00</span></div>
+            </div>
+
+            <div class="summary-total">
+              <span>Total</span>
+              <span id="sum-total" class="tabular">$0.00</span>
+            </div>
+
+            <button type="submit" id="place-order-btn" class="btn btn-primary btn-lg btn-block">Place Order</button>
+
+            <p class="trust-note">
+              Encrypted checkout · 30-day free returns · 2-year hardware warranty included on all orders.
+            </p>
+          </div>
+        </aside>
+      </form>
+    </div>
+  </main>
+
+  <div id="shared-footer"></div>
+  <div id="shared-modals"></div>
+
+  <script src="./catalog-data.js"></script>
+  <script src="./shared.js"></script>
+  <script>
+    let _cartItems = [];
+    let _shippingMethod = 'standard';
+    let _discountRate = 0;
+
+    function addBusinessDays(days) {
+      const d = new Date();
+      let added = 0;
+      while (added < days) {
+        d.setDate(d.getDate() + 1);
+        const day = d.getDay();
+        if (day !== 0 && day !== 6) added++;
+      }
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function getShippingCost(subtotal) {
+      if (_shippingMethod === 'express') return 14;
+      if (_shippingMethod === 'nextday') return 24;
+      return subtotal > 100 ? 0 : 5;
+    }
+
+    function getShippingLabel() {
+      if (_shippingMethod === 'express') return addBusinessDays(2);
+      if (_shippingMethod === 'nextday') return addBusinessDays(1);
+      return addBusinessDays(4);
+    }
+
+    function toggleBilling() {
+      const same = document.getElementById('co-same-billing').checked;
+      document.getElementById('billing-fields').classList.toggle('hidden', same);
+    }
+
+    function selectShipping(method, el) {
+      _shippingMethod = method;
+      document.querySelectorAll('.shipping-option').forEach(opt => opt.classList.remove('selected'));
+      el.classList.add('selected');
+      el.querySelector('input').checked = true;
+      renderSummary();
+    }
+
+    function formatCard(input) {
+      const digits = input.value.replace(/\D/g, '').slice(0, 16);
+      input.value = digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+    }
+
+    function applyPromo() {
+      const code = document.getElementById('promo-input').value.trim().toUpperCase();
+      const msg = document.getElementById('promo-msg');
+      if (code === 'APEX10') {
+        _discountRate = 0.10;
+        msg.textContent = 'APEX10 applied — 10% off your subtotal.';
+        msg.style.color = 'var(--success)';
+        msg.classList.remove('hidden');
+      } else {
+        _discountRate = 0;
+        msg.textContent = 'Invalid code. Try APEX10.';
+        msg.style.color = 'var(--danger)';
+        msg.classList.remove('hidden');
+      }
+      renderSummary();
+    }
+
+    function renderSummary() {
+      const itemsEl = document.getElementById('summary-items');
+      const subtotal = _cartItems.reduce((s, i) => s + i.price * i.quantity, 0);
+      const discount = Math.round(subtotal * _discountRate * 100) / 100;
+      const discountedSub = Math.max(0, subtotal - discount);
+      const shipping = getShippingCost(subtotal);
+      const tax = Math.round(discountedSub * 0.08 * 100) / 100;
+      const total = discountedSub + shipping + tax;
+
+      document.getElementById('cost-standard').textContent = subtotal > 100 ? 'Free' : '$5.00';
+
+      itemsEl.innerHTML = _cartItems.map(i => `
+        <div class="cart-item" style="grid-template-columns:52px 1fr auto;padding:10px 0;">
+          <div class="cart-item-thumb" style="width:52px;height:52px;">${getProductArt({ name: i.name, art: i.art })}</div>
+          <div>
+            <p class="cart-item-title" style="font-size:13.5px;">${esc(i.name)}</p>
+            <p class="cart-item-variant" style="margin:0;">${esc(i.variant)} · Qty ${i.quantity}</p>
+          </div>
+          <span class="cart-item-price">${money(i.price * i.quantity)}</span>
+        </div>
+      `).join('');
+
+      document.getElementById('sum-subtotal').textContent = money(subtotal);
+      document.getElementById('sum-discount-row').classList.toggle('hidden', discount === 0);
+      document.getElementById('sum-discount').textContent = '-' + money(discount);
+      document.getElementById('sum-shipping').textContent = shipping === 0 ? 'Free' : money(shipping);
+      document.getElementById('sum-tax').textContent = money(tax);
+      document.getElementById('sum-total').textContent = money(total);
+      document.getElementById('place-order-btn').textContent = `Place Order · ${money(total)}`;
+
+      return { subtotal, discount, shipping, tax, total };
+    }
+
+    async function placeOrder(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('co-error');
+      const btn = document.getElementById('place-order-btn');
+      errEl.classList.add('hidden');
+
+      const email = document.getElementById('co-email').value.trim();
+      const fname = document.getElementById('co-fname').value.trim();
+      const lname = document.getElementById('co-lname').value.trim();
+      const street = document.getElementById('co-street').value.trim();
+      const city = document.getElementById('co-city').value.trim();
+      const state = document.getElementById('co-state').value.trim();
+      const zip = document.getElementById('co-zip').value.trim();
+
+      if (!email || !fname || !lname || !street || !city || !state || !zip) {
+        errEl.textContent = 'Please complete all required contact and shipping fields.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Processing order...';
+
+      const sameBill = document.getElementById('co-same-billing').checked;
+      const shippingAddr = { name: `${fname} ${lname}`, street, city, state, zip };
+      const billingAddr = sameBill ? shippingAddr : {
+        name: `${fname} ${lname}`,
+        street: document.getElementById('co-b-street').value.trim() || street,
+        city: document.getElementById('co-b-city').value.trim() || city,
+        state: document.getElementById('co-b-state').value.trim() || state,
+        zip: document.getElementById('co-b-zip').value.trim() || zip,
+      };
+
+      const totals = renderSummary();
+      const edd = getShippingLabel();
+      let orderNumber = `APX-2026-${Math.floor(1000 + Math.random() * 8999)}`;
+
+      // Attempt real backend checkout if signed in with API cart items
+      const hasApiItems = isLoggedIn() && _cartItems.some(i => i.source === 'api');
+      if (hasApiItems) {
+        const res = await api('POST', '/orders/', {
+          shipping_address: shippingAddr,
+          billing_address: billingAddr,
+        });
+        if (!res._err && res.order_number) {
+          orderNumber = res.order_number;
+          await api('POST', '/payments/checkout/process', {
+            order_id: res.id,
+            stripe_token: 'tok_visa',
+          });
+        }
+      }
+
+      // Persist order locally so Orders & Tracking pages show it immediately
+      const orderRecord = {
+        order_number: orderNumber,
+        status: 'confirmed',
+        created_at: new Date().toISOString(),
+        placed_at: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        estimated_delivery: edd,
+        carrier: _shippingMethod === 'nextday' ? 'FedEx Priority' : _shippingMethod === 'express' ? 'DHL Express' : 'UPS Ground',
+        tracking_number: `TRK-${Math.floor(100000 + Math.random() * 899999)}`,
+        destination: `${city}, ${state}`,
+        subtotal: totals.subtotal,
+        shipping_amount: totals.shipping,
+        tax_amount: totals.tax,
+        discount_amount: totals.discount,
+        total: totals.total,
+        shipping_address: shippingAddr,
+        items: _cartItems.map(i => ({
+          name: i.name,
+          variant: i.variant,
+          quantity: i.quantity,
+          price: i.price,
+          art: i.art,
+        })),
+        events: [
+          { title: 'Order confirmed', desc: 'Payment authorized and order queued for fulfillment.', location: 'Online Store', time: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }), current: true },
+        ],
+      };
+
+      saveLocalOrder(orderRecord);
+      await clearAllCart();
+
+      document.getElementById('checkout-form').classList.add('hidden');
+      document.getElementById('confirm-order-num').textContent = orderNumber;
+      document.getElementById('confirm-edd').textContent = edd;
+      document.getElementById('confirm-total').textContent = money(totals.total);
+      document.getElementById('confirm-track-link').href = `./tracking.html?order=${encodeURIComponent(orderNumber)}`;
+      document.getElementById('checkout-success').classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast('Order placed successfully');
+    }
+
+    (async function init() {
+      injectSharedUI('checkout');
+      document.getElementById('edd-standard').textContent = `Estimated arrival: ${addBusinessDays(4)}`;
+      document.getElementById('edd-express').textContent = `Estimated arrival: ${addBusinessDays(2)}`;
+      document.getElementById('edd-nextday').textContent = `Guaranteed arrival: ${addBusinessDays(1)} by 6:00 PM`;
+
+      if (isLoggedIn() && getEmail()) {
+        document.getElementById('co-email').value = getEmail();
+      }
+
+      _cartItems = await getCartItems();
+      if (!_cartItems.length) {
+        document.getElementById('checkout-form').classList.add('hidden');
+        document.getElementById('checkout-empty').classList.remove('hidden');
+        return;
+      }
+      renderSummary();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Orders — Apex Commerce</title>
+  <script>
+    (function(){
+      var t = localStorage.getItem('apex_theme');
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="navbar" id="shared-nav"></header>
+
+  <main>
+    <div class="container" style="padding-bottom:64px;">
+      <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;">
+        <div>
+          <span class="eyebrow">Account</span>
+          <h1>Order History</h1>
+          <p>Review past purchases, inspect shipment statuses, and jump directly to tracking.</p>
+        </div>
+        <a href="./tracking.html" class="btn btn-secondary">Track by Order Number</a>
+      </div>
+
+      <div class="filter-pills" id="status-filters" style="margin-bottom:24px;">
+        <button type="button" class="pill active" onclick="filterOrders('all', this)">All Orders</button>
+        <button type="button" class="pill" onclick="filterOrders('confirmed', this)">Confirmed</button>
+        <button type="button" class="pill" onclick="filterOrders('processing', this)">Processing</button>
+        <button type="button" class="pill" onclick="filterOrders('shipped', this)">Shipped</button>
+        <button type="button" class="pill" onclick="filterOrders('delivered', this)">Delivered</button>
+      </div>
+
+      <div id="orders-list"></div>
+    </div>
+  </main>
+
+  <div id="shared-footer"></div>
+  <div id="shared-modals"></div>
+
+  <script src="./catalog-data.js"></script>
+  <script src="./shared.js"></script>
+  <script>
+    let _allOrders = [];
+    let _statusFilter = 'all';
+
+    function statusBadge(status) {
+      const s = (status || 'pending').toLowerCase();
+      let cls = 'badge';
+      if (s === 'delivered' || s === 'confirmed') cls += ' badge-success';
+      else if (s === 'shipped' || s === 'processing') cls += ' badge-info';
+      else if (s === 'cancelled' || s === 'refunded') cls += ' badge-danger';
+      else cls += ' badge-warning';
+      return `<span class="${cls}"><span class="badge-dot"></span>${esc(s)}</span>`;
+    }
+
+    function filterOrders(status, btn) {
+      _statusFilter = status;
+      document.querySelectorAll('#status-filters .pill').forEach(p => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      renderOrders();
+    }
+
+    function renderOrders() {
+      const el = document.getElementById('orders-list');
+      const list = _statusFilter === 'all'
+        ? _allOrders
+        : _allOrders.filter(o => (o.status || '').toLowerCase() === _statusFilter);
+
+      if (!list.length) {
+        el.innerHTML = `
+          <div class="empty-state">
+            <h3>No orders found</h3>
+            <p>${_statusFilter === 'all' ? 'Place an order or sign in to view your purchase history.' : 'No orders match this status filter.'}</p>
+            <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+              <a href="./products.html" class="btn btn-primary btn-sm">Start Shopping</a>
+              <a href="./tracking.html?order=APX-2026-4819" class="btn btn-secondary btn-sm">View Sample Tracking</a>
+            </div>
+          </div>`;
+        return;
+      }
+
+      el.innerHTML = list.map(o => {
+        const items = (o.items || []).map(i => `
+          <div class="order-item-row">
+            <div class="thumb-sm">${getProductArt({ name: i.name || i.variant?.name, art: i.art })}</div>
+            <div>
+              <div style="font-weight:500;">${esc(i.name || i.variant?.name || 'Product')}</div>
+              <div style="font-size:12.5px;color:var(--text-muted);">${esc(typeof i.variant === 'string' ? i.variant : i.variant?.sku || '')} · Qty ${i.quantity || 1}</div>
+            </div>
+          </div>
+        `).join('');
+
+        return `
+          <article class="order-card">
+            <div class="order-card-head">
+              <div class="order-meta-group">
+                <div>
+                  <span class="order-meta-label">Order</span>
+                  <span class="order-meta-value mono">${esc(o.order_number)}</span>
+                </div>
+                <div>
+                  <span class="order-meta-label">Placed</span>
+                  <span class="order-meta-value">${esc(o.placed_at || new Date(o.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</span>
+                </div>
+                <div>
+                  <span class="order-meta-label">Total</span>
+                  <span class="order-meta-value tabular">${money(o.total)}</span>
+                </div>
+              </div>
+              <div>${statusBadge(o.status)}</div>
+            </div>
+            <div class="order-card-body">
+              <div class="order-items-strip">${items}</div>
+              <div style="display:flex;gap:10px;align-items:center;">
+                <a href="./tracking.html?order=${encodeURIComponent(o.order_number)}" class="btn btn-primary btn-sm">Track Shipment</a>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function loadOrders() {
+      const combined = [];
+      const seen = new Set();
+
+      if (isLoggedIn()) {
+        const res = await api('GET', '/orders/');
+        if (!res._err && Array.isArray(res)) {
+          res.forEach(o => {
+            if (!seen.has(o.order_number)) {
+              seen.add(o.order_number);
+              combined.push(o);
+            }
+          });
+        }
+      }
+
+      getLocalOrders().forEach(o => {
+        if (!seen.has(o.order_number)) {
+          seen.add(o.order_number);
+          combined.push(o);
+        }
+      });
+
+      // Include sample orders if user has none yet so page feels complete
+      if (!combined.length && typeof SAMPLE_TRACKING !== 'undefined') {
+        Object.values(SAMPLE_TRACKING).forEach(s => combined.push(s));
+      }
+
+      _allOrders = combined;
+      renderOrders();
+    }
+
+    (function init() {
+      injectSharedUI('orders');
+      loadOrders();
+    })();
+  </script>
+</body>
+</html>

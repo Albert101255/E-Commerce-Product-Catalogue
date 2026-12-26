@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Products — Apex Commerce</title>
+  <script>
+    (function(){
+      var t = localStorage.getItem('apex_theme');
+      if (t !== 'light' && t !== 'dark') {
+        t = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="navbar" id="shared-nav"></header>
+
+  <main>
+    <div class="container">
+      <div class="page-header">
+        <span class="eyebrow">Catalog</span>
+        <h1>All Products</h1>
+        <p id="catalog-summary">Browse our complete line of audio, workspace, carry, home, and wearable essentials.</p>
+      </div>
+
+      <div class="toolbar">
+        <div class="filter-pills" id="cat-pills">
+          <button type="button" class="pill active" data-cat="all" onclick="setCategory('all', this)">All</button>
+          <button type="button" class="pill" data-cat="audio" onclick="setCategory('audio', this)">Audio</button>
+          <button type="button" class="pill" data-cat="workspace" onclick="setCategory('workspace', this)">Workspace</button>
+          <button type="button" class="pill" data-cat="carry" onclick="setCategory('carry', this)">Carry</button>
+          <button type="button" class="pill" data-cat="home" onclick="setCategory('home', this)">Home</button>
+          <button type="button" class="pill" data-cat="wearables" onclick="setCategory('wearables', this)">Wearables</button>
+        </div>
+
+        <div class="toolbar-group">
+          <div class="search-wrap">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input id="search-input" type="search" class="search-input" placeholder="Search products..." oninput="applyFilters()">
+          </div>
+
+          <select id="brand-filter" class="select-input" onchange="applyFilters()" aria-label="Filter by brand">
+            <option value="all">All Brands</option>
+          </select>
+
+          <select id="sort-select" class="select-input" onchange="applyFilters()" aria-label="Sort products">
+            <option value="featured">Sort: Featured</option>
+            <option value="price_asc">Price: Low to High</option>
+            <option value="price_desc">Price: High to Low</option>
+            <option value="rating">Top Rated</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;font-size:13px;color:var(--text-muted);">
+        <span id="results-count">Loading products...</span>
+        <button type="button" id="clear-filters" class="link-btn hidden" style="font-size:13px;" onclick="resetFilters()">Clear filters</button>
+      </div>
+
+      <div class="product-grid" id="catalog-grid"></div>
+    </div>
+  </main>
+
+  <div id="shared-footer"></div>
+  <div id="shared-modals"></div>
+
+  <script src="./catalog-data.js"></script>
+  <script src="./shared.js"></script>
+  <script>
+    let _products = [];
+    let _source = 'catalog';
+    let _activeCat = 'all';
+
+    function setCategory(cat, btn) {
+      _activeCat = cat;
+      document.querySelectorAll('#cat-pills .pill').forEach(p => p.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      applyFilters();
+    }
+
+    function resetFilters() {
+      _activeCat = 'all';
+      document.getElementById('search-input').value = '';
+      document.getElementById('brand-filter').value = 'all';
+      document.getElementById('sort-select').value = 'featured';
+      document.querySelectorAll('#cat-pills .pill').forEach(p => {
+        p.classList.toggle('active', p.dataset.cat === 'all');
+      });
+      applyFilters();
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const brand = document.getElementById('brand-filter').value;
+      const sort = document.getElementById('sort-select').value;
+
+      let list = _products.filter(p => {
+        const catSlug = (p.category?.slug || p.category?.name || '').toLowerCase();
+        const brandSlug = (p.brand?.slug || p.brand?.name || '').toLowerCase();
+        if (_activeCat !== 'all' && catSlug !== _activeCat) return false;
+        if (brand !== 'all' && brandSlug !== brand) return false;
+        if (q) {
+          const hay = `${p.name} ${p.brand?.name || ''} ${p.category?.name || ''} ${p.description || ''} ${p.sku || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (sort === 'price_asc') list.sort((a, b) => a.price - b.price);
+      else if (sort === 'price_desc') list.sort((a, b) => b.price - a.price);
+      else if (sort === 'rating') list.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+      else list.sort((a, b) => Number(Boolean(b.is_featured)) - Number(Boolean(a.is_featured)));
+
+      const hasFilter = _activeCat !== 'all' || brand !== 'all' || q.length > 0;
+      document.getElementById('clear-filters').classList.toggle('hidden', !hasFilter);
+      document.getElementById('results-count').textContent = `Showing ${list.length} of ${_products.length} products`;
+
+      renderGrid(list);
+    }
+
+    function renderGrid(list) {
+      const grid = document.getElementById('catalog-grid');
+      if (!list.length) {
+        grid.innerHTML = `
+          <div class="empty-state" style="grid-column:1/-1;">
+            <h3>No matching products</h3>
+            <p>Adjust your search terms or clear active filters to view the full catalog.</p>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="resetFilters()">Reset Filters</button>
+          </div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(p => `
+        <article class="product-card">
+          <div class="product-media" onclick="openById(${p.id})">
+            ${p.tag ? `<span class="product-tag">${esc(p.tag)}</span>` : ''}
+            ${getProductArt(p)}
+          </div>
+          <div class="product-body">
+            <div class="product-brand">${esc(p.brand?.name || 'Apex')}</div>
+            <h3 class="product-title" onclick="openById(${p.id})">${esc(p.name)}</h3>
+            <div class="product-rating">
+              <strong>${Number(p.rating || 4.8).toFixed(1)}</strong>
+              <span>(${p.review_count || 40} reviews)</span>
+            </div>
+            <div class="product-footer">
+              <div>
+                <span class="product-price">${money(p.price)}</span>
+                <span class="product-variants-note">${(p.variants || []).length || 1} options</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" onclick="quickAdd(${p.id})">Add to Bag</button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function openById(id) {
+      const p = _products.find(x => x.id === id);
+      if (p) openProductModal({ ...p, source: _source });
+    }
+
+    function quickAdd(id) {
+      const p = _products.find(x => x.id === id);
+      if (p) addToCart({ ...p, source: _source }, (p.variants || [])[0], 1);
+    }
+
+    (async function init() {
+      injectSharedUI('products');
+      const { products, source } = await loadCatalogProducts({ limit: 100 });
+      _products = products;
+      _source = source;
+
+      // Populate brand dropdown dynamically
+      const brandSelect = document.getElementById('brand-filter');
+      const seen = new Map();
+      _products.forEach(p => {
+        const slug = (p.brand?.slug || p.brand?.name || '').toLowerCase();
+        const name = p.brand?.name;
+        if (slug && name && !seen.has(slug)) seen.set(slug, name);
+      });
+      seen.forEach((name, slug) => {
+        const opt = document.createElement('option');
+        opt.value = slug;
+        opt.textContent = name;
+        brandSelect.appendChild(opt);
+      });
+
+      // Check URL query param
+      const params = new URLSearchParams(window.location.search);
+      const urlCat = params.get('category');
+      if (urlCat) {
+        const btn = document.querySelector(`#cat-pills .pill[data-cat="${urlCat.toLowerCase()}"]`);
+        if (btn) {
+          setCategory(urlCat.toLowerCase(), btn);
+          return;
+        }
+      }
+      applyFilters();
+    })();
+  </script>
+</body>
+</html>
