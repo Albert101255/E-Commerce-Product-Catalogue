@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: apex-commerce
+    runtime: docker
+    dockerfilePath: ./docker/Dockerfile
+    dockerContext: .
+    dockerCommand: sh -c "python -m app.init_dev_db && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: POSTGRES_SERVER
+        fromDatabase:
+          name: apex-commerce-db
+          property: host
+      - key: POSTGRES_USER
+        fromDatabase:
+          name: apex-commerce-db
+          property: user
+      - key: POSTGRES_PASSWORD
+        fromDatabase:
+          name: apex-commerce-db
+          property: password
+      - key: POSTGRES_DB
+        fromDatabase:
+          name: apex-commerce-db
+          property: database
+      - key: BACKEND_CORS_ORIGINS
+        value: '["https://albert101255.github.io","http://localhost:8000"]'
+
+databases:
+  - name: apex-commerce-db
+    plan: free
+    region: oregon
+    databaseName: apex_commerce
+    user: apex_user
