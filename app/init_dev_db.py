@@ -3,6 +3,7 @@ import asyncio
 from sqlalchemy import select
 
 from app.db.base import AsyncSessionLocal, Base, engine
+from app.models import cart, order, payment, user, warehouse  # noqa: F401
 from app.models.product import Brand, Category, Product, ProductVariant
 
 SEED_CATEGORIES = [
